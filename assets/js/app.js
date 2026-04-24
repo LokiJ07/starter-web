@@ -1,445 +1,386 @@
-// ============================================================
-// assets/js/app.js — SecureStart Main JavaScript
-// Handles: toasts, OTP, password strength, username check,
-//          scroll effects, dark mode, animations, counters
-// ============================================================
+// assets/js/app.js - Eye-Friendly Interactive UI
 
-'use strict';
-
-// ============================================================
-// Toast Notification System
-// ============================================================
-const Toast = {
-    container: null,
-
-    init() {
-        this.container = document.getElementById('toast-container');
-        if (!this.container) {
-            this.container = document.createElement('div');
-            this.container.id = 'toast-container';
-            document.body.appendChild(this.container);
+// Dark Mode Toggle with smooth transition
+const darkModeToggle = document.getElementById('darkModeToggle');
+if (darkModeToggle) {
+    // Check localStorage for theme preference
+    if (localStorage.getItem('darkMode') === 'enabled') {
+        document.body.classList.add('dark-mode');
+        darkModeToggle.innerHTML = '<i class="fas fa-sun"></i>';
+    }
+    
+    darkModeToggle.addEventListener('click', () => {
+        document.body.classList.toggle('dark-mode');
+        
+        if (document.body.classList.contains('dark-mode')) {
+            localStorage.setItem('darkMode', 'enabled');
+            darkModeToggle.innerHTML = '<i class="fas fa-sun"></i>';
+            showToastNotification('Dark mode enabled', 'info');
+        } else {
+            localStorage.setItem('darkMode', 'disabled');
+            darkModeToggle.innerHTML = '<i class="fas fa-moon"></i>';
+            showToastNotification('Light mode enabled', 'info');
         }
-    },
+    });
+}
 
-    show(message, type = 'info', duration = 4000) {
-        if (!this.container) this.init();
+// Toast notification system
+function showToastNotification(message, type = 'success') {
+    const toast = document.createElement('div');
+    toast.className = 'toast-notification';
+    toast.setAttribute('data-type', type);
+    
+    const icon = type === 'success' ? 'fa-check-circle' :
+                 type === 'error' ? 'fa-exclamation-circle' :
+                 type === 'warning' ? 'fa-exclamation-triangle' : 'fa-info-circle';
+    
+    toast.innerHTML = `<i class="fas ${icon} me-2"></i>${message}`;
+    document.body.appendChild(toast);
+    
+    // Auto remove after 3 seconds
+    setTimeout(() => {
+        toast.style.animation = 'slideOutRight 0.3s ease-out';
+        setTimeout(() => toast.remove(), 300);
+    }, 3000);
+    
+    // Allow clicking to dismiss
+    toast.addEventListener('click', () => {
+        toast.style.animation = 'slideOutRight 0.3s ease-out';
+        setTimeout(() => toast.remove(), 300);
+    });
+}
 
-        const icons = {
-            success: '✓',
-            error:   '✕',
-            warning: '⚠',
-            info:    'ℹ'
+// Add slideOutRight animation
+const style = document.createElement('style');
+style.textContent = `
+    @keyframes slideOutRight {
+        from {
+            transform: translateX(0);
+            opacity: 1;
+        }
+        to {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+    }
+`;
+document.head.appendChild(style);
+
+// Password Strength Meter - visual feedback
+function checkPasswordStrength(password) {
+    let strength = 0;
+    const checks = {
+        length: password.length >= 8,
+        uppercase: /[A-Z]/.test(password),
+        lowercase: /[a-z]/.test(password),
+        number: /[0-9]/.test(password),
+        special: /[!@#$%^&*(),.?":{}|<>]/.test(password)
+    };
+    
+    strength = Object.values(checks).filter(Boolean).length;
+    const percentage = (strength / 5) * 100;
+    
+    const colors = {
+        0: '#ef4444',
+        20: '#ef4444',
+        40: '#f59e0b',
+        60: '#fbbf24',
+        80: '#10b981',
+        100: '#059669'
+    };
+    
+    const labels = ['Very Weak', 'Weak', 'Fair', 'Good', 'Strong', 'Excellent'];
+    const index = Math.floor(percentage / 20);
+    
+    return {
+        percentage,
+        color: colors[Math.floor(percentage / 20) * 20],
+        label: labels[index],
+        checks
+    };
+}
+
+// Apply password strength meter
+const passwordInput = document.getElementById('password') || document.getElementById('new_password');
+if (passwordInput) {
+    passwordInput.addEventListener('input', function() {
+        const strength = checkPasswordStrength(this.value);
+        const progressBar = this.closest('.mb-3')?.querySelector('.progress-bar');
+        
+        if (progressBar) {
+            progressBar.style.width = strength.percentage + '%';
+            progressBar.style.backgroundColor = strength.color;
+        }
+    });
+}
+
+// Password confirmation check
+const confirmPassword = document.getElementById('confirm_password');
+if (confirmPassword && passwordInput) {
+    function checkPasswordMatch() {
+        const matchFeedback = document.querySelector('.password-match-feedback');
+        if (passwordInput.value === confirmPassword.value && passwordInput.value !== '') {
+            if (matchFeedback) {
+                matchFeedback.innerHTML = '<i class="fas fa-check-circle text-success me-1"></i>Passwords match';
+                matchFeedback.style.color = '#10b981';
+            }
+        } else if (confirmPassword.value !== '') {
+            if (matchFeedback) {
+                matchFeedback.innerHTML = '<i class="fas fa-times-circle text-danger me-1"></i>Passwords do not match';
+                matchFeedback.style.color = '#ef4444';
+            }
+        } else if (matchFeedback) {
+            matchFeedback.innerHTML = '';
+        }
+    }
+    
+    passwordInput.addEventListener('input', checkPasswordMatch);
+    confirmPassword.addEventListener('input', checkPasswordMatch);
+}
+
+// Toggle password visibility
+document.querySelectorAll('.toggle-password').forEach(button => {
+    button.addEventListener('click', function() {
+        const targetId = this.getAttribute('data-target');
+        const input = document.getElementById(targetId);
+        const icon = this.querySelector('i');
+        
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.classList.remove('fa-eye');
+            icon.classList.add('fa-eye-slash');
+        } else {
+            input.type = 'password';
+            icon.classList.remove('fa-eye-slash');
+            icon.classList.add('fa-eye');
+        }
+    });
+});
+
+// Username availability checker with debounce
+const usernameInput = document.querySelector('input[name="username"]');
+if (usernameInput) {
+    let typingTimer;
+    const doneTypingInterval = 500;
+    
+    usernameInput.addEventListener('keyup', function() {
+        clearTimeout(typingTimer);
+        typingTimer = setTimeout(checkUsernameAvailability, doneTypingInterval);
+    });
+    
+    async function checkUsernameAvailability() {
+        const username = usernameInput.value;
+        const statusDiv = document.querySelector('.username-status');
+        
+        if (username.length < 3) {
+            if (statusDiv) statusDiv.innerHTML = '';
+            return;
+        }
+        
+        try {
+            const response = await fetch('check-username.php?username=' + encodeURIComponent(username));
+            const data = await response.json();
+            
+            if (statusDiv) {
+                if (data.available) {
+                    statusDiv.innerHTML = '<i class="fas fa-check-circle text-success me-1"></i>Username available';
+                    statusDiv.style.color = '#10b981';
+                } else {
+                    statusDiv.innerHTML = '<i class="fas fa-times-circle text-danger me-1"></i>Username already taken';
+                    statusDiv.style.color = '#ef4444';
+                }
+            }
+        } catch (error) {
+            console.error('Error:', error);
+        }
+    }
+}
+
+// Counter animation for stats
+function animateCounters() {
+    const counters = document.querySelectorAll('.counter');
+    
+    counters.forEach(counter => {
+        const target = parseFloat(counter.getAttribute('data-target'));
+        const duration = 2000;
+        const step = target / (duration / 16);
+        let current = 0;
+        
+        const updateCounter = () => {
+            current += step;
+            if (current < target) {
+                counter.textContent = Math.floor(current);
+                requestAnimationFrame(updateCounter);
+            } else {
+                counter.textContent = target;
+            }
         };
+        
+        updateCounter();
+    });
+}
 
-        const toast = document.createElement('div');
-        toast.className = `toast toast-${type}`;
-        toast.innerHTML = `
-            <span style="font-size:1.1rem;font-weight:700">${icons[type] || icons.info}</span>
-            <span>${message}</span>
-        `;
-
-        toast.addEventListener('click', () => this._remove(toast));
-        this.container.appendChild(toast);
-
-        setTimeout(() => this._remove(toast), duration);
-        return toast;
-    },
-
-    _remove(toast) {
-        toast.classList.add('removing');
-        setTimeout(() => toast.remove(), 250);
-    },
-
-    success(msg, dur) { return this.show(msg, 'success', dur); },
-    error(msg, dur)   { return this.show(msg, 'error',   dur); },
-    warning(msg, dur) { return this.show(msg, 'warning', dur); },
-    info(msg, dur)    { return this.show(msg, 'info',    dur); },
+// Intersection Observer for counter animation
+const observerOptions = {
+    threshold: 0.3,
+    rootMargin: '0px'
 };
 
-// ============================================================
-// Password Strength Meter
-// ============================================================
-function initPasswordStrength() {
-    const inputs = document.querySelectorAll('input[data-strength]');
-    inputs.forEach(input => {
-        const meterId = input.dataset.strength;
-        const bar     = document.getElementById(meterId + '-bar');
-        const label   = document.getElementById(meterId + '-label');
-
-        if (!bar) return;
-
-        input.addEventListener('input', () => {
-            const val   = input.value;
-            const score = _calcPasswordStrength(val);
-            const labels = ['', 'Very Weak', 'Weak', 'Fair', 'Strong', 'Very Strong'];
-            const colors = ['', '#ef4444', '#f97316', '#f59e0b', '#10b981', '#34d399'];
-
-            bar.className = 'strength-bar strength-' + score;
-            if (label) {
-                label.textContent = val.length ? labels[score] : '';
-                label.style.color = colors[score];
-            }
-        });
-    });
-}
-
-function _calcPasswordStrength(pw) {
-    if (!pw) return 0;
-    let score = 0;
-    if (pw.length >= 8)                         score++;
-    if (pw.length >= 12)                        score++;
-    if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
-    if (/[0-9]/.test(pw))                       score++;
-    if (/[^A-Za-z0-9]/.test(pw))               score++;
-    return Math.min(score, 5);
-}
-
-// ============================================================
-// Show / Hide Password Toggle
-// ============================================================
-function initPasswordToggles() {
-    document.querySelectorAll('.toggle-password').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const targetId = btn.dataset.target;
-            const input    = document.getElementById(targetId);
-            if (!input) return;
-
-            const isPassword = input.type === 'password';
-            input.type       = isPassword ? 'text' : 'password';
-            btn.textContent  = isPassword ? '🙈' : '👁️';
-        });
-    });
-}
-
-// ============================================================
-// OTP Input Auto-Advance
-// ============================================================
-function initOTPInputs() {
-    const boxes = document.querySelectorAll('.otp-box');
-    if (!boxes.length) return;
-
-    boxes.forEach((box, i) => {
-        box.addEventListener('input', e => {
-            // Allow only digits
-            box.value = box.value.replace(/\D/, '').slice(-1);
-
-            if (box.value) {
-                box.classList.add('filled');
-                if (i < boxes.length - 1) boxes[i + 1].focus();
-            } else {
-                box.classList.remove('filled');
-            }
-
-            // Combine all OTP digits into hidden field
-            _syncOTPHidden(boxes);
-        });
-
-        box.addEventListener('keydown', e => {
-            if (e.key === 'Backspace' && !box.value && i > 0) {
-                boxes[i - 1].focus();
-                boxes[i - 1].value = '';
-                boxes[i - 1].classList.remove('filled');
-                _syncOTPHidden(boxes);
-            }
-            // Allow paste
-            if (e.key === 'v' && (e.ctrlKey || e.metaKey)) return;
-        });
-
-        box.addEventListener('paste', e => {
-            e.preventDefault();
-            const pasted = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '');
-            [...pasted].slice(0, boxes.length - i).forEach((char, j) => {
-                if (boxes[i + j]) {
-                    boxes[i + j].value = char;
-                    boxes[i + j].classList.add('filled');
-                }
-            });
-            _syncOTPHidden(boxes);
-            const next = Math.min(i + pasted.length, boxes.length - 1);
-            boxes[next].focus();
-        });
-    });
-}
-
-function _syncOTPHidden(boxes) {
-    const hidden = document.getElementById('otp_code');
-    if (hidden) {
-        hidden.value = [...boxes].map(b => b.value).join('');
-    }
-}
-
-// ============================================================
-// Live Username Availability Checker
-// ============================================================
-function initUsernameChecker() {
-    const input = document.getElementById('username');
-    const badge = document.getElementById('username-availability');
-    if (!input || !badge) return;
-
-    let debounceTimer;
-
-    input.addEventListener('input', () => {
-        clearTimeout(debounceTimer);
-        const val = input.value.trim();
-
-        if (val.length < 3) {
-            badge.innerHTML = '';
-            return;
-        }
-
-        badge.className = 'availability-badge checking';
-        badge.innerHTML = '<span class="spinner" style="width:12px;height:12px;border-width:1.5px;"></span> Checking...';
-
-        debounceTimer = setTimeout(() => {
-            fetch(`check-username.php?username=${encodeURIComponent(val)}`)
-                .then(r => r.json())
-                .then(data => {
-                    if (data.available) {
-                        badge.className = 'availability-badge available';
-                        badge.innerHTML = '✓ Available';
-                    } else {
-                        badge.className = 'availability-badge taken';
-                        badge.innerHTML = '✕ Already taken';
-                    }
-                })
-                .catch(() => { badge.innerHTML = ''; });
-        }, 500);
-    });
-}
-
-// ============================================================
-// OTP Resend Countdown Timer
-// ============================================================
-function initResendTimer(seconds = 60) {
-    const btn = document.getElementById('resend-btn');
-    const countdown = document.getElementById('resend-countdown');
-    if (!btn) return;
-
-    let remaining = seconds;
-    btn.disabled = true;
-
-    const tick = () => {
-        if (countdown) countdown.textContent = ` (${remaining}s)`;
-        if (remaining <= 0) {
-            btn.disabled = false;
-            if (countdown) countdown.textContent = '';
-            return;
-        }
-        remaining--;
-        setTimeout(tick, 1000);
-    };
-
-    tick();
-}
-
-// ============================================================
-// OTP Expiry Countdown (5 min)
-// ============================================================
-function initOTPExpiry(expiresInSeconds) {
-    const el = document.getElementById('otp-timer');
-    if (!el || !expiresInSeconds) return;
-
-    let remaining = parseInt(expiresInSeconds);
-
-    const tick = () => {
-        if (remaining <= 0) {
-            el.textContent = 'OTP expired';
-            el.style.color = '#ef4444';
-            return;
-        }
-        const m = Math.floor(remaining / 60).toString().padStart(2, '0');
-        const s = (remaining % 60).toString().padStart(2, '0');
-        el.textContent = `${m}:${s}`;
-        remaining--;
-        setTimeout(tick, 1000);
-    };
-
-    tick();
-}
-
-// ============================================================
-// Animated Number Counters
-// ============================================================
-function initCounters() {
-    const counters = document.querySelectorAll('[data-counter]');
-    if (!counters.length) return;
-
-    const observer = new IntersectionObserver(entries => {
-        entries.forEach(entry => {
-            if (!entry.isIntersecting) return;
+const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+        if (entry.isIntersecting) {
+            animateCounters();
             observer.unobserve(entry.target);
-
-            const el      = entry.target;
-            const target  = parseInt(el.dataset.counter);
-            const suffix  = el.dataset.suffix || '';
-            const duration = 1800;
-            const step     = target / (duration / 16);
-            let current    = 0;
-
-            const update = () => {
-                current = Math.min(current + step, target);
-                el.textContent = Math.floor(current).toLocaleString() + suffix;
-                if (current < target) requestAnimationFrame(update);
-            };
-
-            requestAnimationFrame(update);
-        });
-    }, { threshold: 0.3 });
-
-    counters.forEach(c => observer.observe(c));
-}
-
-// ============================================================
-// Scroll Animations (Fade Up)
-// ============================================================
-function initScrollAnimations() {
-    const els = document.querySelectorAll('.fade-up');
-    if (!els.length) return;
-
-    const observer = new IntersectionObserver(entries => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('visible');
-                observer.unobserve(entry.target);
-            }
-        });
-    }, { threshold: 0.15 });
-
-    els.forEach(el => observer.observe(el));
-}
-
-// ============================================================
-// Navbar Scroll Effect
-// ============================================================
-function initNavbarScroll() {
-    const navbar = document.querySelector('.navbar');
-    if (!navbar) return;
-
-    const update = () => {
-        navbar.classList.toggle('scrolled', window.scrollY > 30);
-    };
-
-    window.addEventListener('scroll', update, { passive: true });
-    update();
-}
-
-// ============================================================
-// Dark Mode Toggle
-// ============================================================
-function initDarkMode() {
-    const btn = document.getElementById('dark-toggle');
-    if (!btn) return;
-
-    const saved = localStorage.getItem('securestart-theme');
-    if (saved === 'light') {
-        document.body.classList.add('light-mode');
-        btn.classList.add('light');
-    }
-
-    btn.addEventListener('click', () => {
-        document.body.classList.toggle('light-mode');
-        btn.classList.toggle('light');
-        localStorage.setItem(
-            'securestart-theme',
-            document.body.classList.contains('light-mode') ? 'light' : 'dark'
-        );
-    });
-}
-
-// ============================================================
-// Confirm Password Real-time Match
-// ============================================================
-function initPasswordConfirm() {
-    const pass    = document.getElementById('password');
-    const confirm = document.getElementById('confirm_password');
-    const hint    = document.getElementById('confirm-hint');
-    if (!pass || !confirm || !hint) return;
-
-    const check = () => {
-        if (!confirm.value) { hint.textContent = ''; return; }
-        if (pass.value === confirm.value) {
-            hint.textContent = '✓ Passwords match';
-            hint.style.color = '#6ee7b7';
-            confirm.classList.remove('error');
-        } else {
-            hint.textContent = '✕ Passwords do not match';
-            hint.style.color = '#fca5a5';
-            confirm.classList.add('error');
-        }
-    };
-
-    pass.addEventListener('input', check);
-    confirm.addEventListener('input', check);
-}
-
-// ============================================================
-// Mobile Sidebar Toggle
-// ============================================================
-function initMobileSidebar() {
-    const hamburger = document.getElementById('sidebar-toggle');
-    const sidebar   = document.querySelector('.sidebar');
-    if (!hamburger || !sidebar) return;
-
-    hamburger.addEventListener('click', () => {
-        sidebar.classList.toggle('open');
-    });
-
-    // Close sidebar when clicking outside
-    document.addEventListener('click', e => {
-        if (!sidebar.contains(e.target) && !hamburger.contains(e.target)) {
-            sidebar.classList.remove('open');
         }
     });
-}
+}, observerOptions);
 
-// ============================================================
-// Show PHP flash messages via Toast
-// ============================================================
-function showFlashToast() {
-    const el = document.getElementById('flash-data');
-    if (!el) return;
-    const type = el.dataset.type;
-    const msg  = el.dataset.message;
-    if (type && msg) {
-        setTimeout(() => Toast[type] ? Toast[type](msg) : Toast.info(msg), 300);
-    }
-}
+document.querySelectorAll('.stats-container, .counter').forEach(el => {
+    observer.observe(el);
+});
 
-// ============================================================
-// Form Submit Loading State
-// ============================================================
-function initFormLoading() {
-    document.querySelectorAll('form[data-loading]').forEach(form => {
-        form.addEventListener('submit', () => {
-            const btn = form.querySelector('button[type="submit"]');
-            if (!btn) return;
-            btn.disabled = true;
-            const original = btn.innerHTML;
-            btn.innerHTML = `<span class="spinner"></span> ${btn.dataset.loadingText || 'Processing...'}`;
-            // Restore after 10s fallback
+// Form submission with loading state
+document.querySelectorAll('form').forEach(form => {
+    form.addEventListener('submit', function(e) {
+        const submitBtn = this.querySelector('button[type="submit"]');
+        if (submitBtn && !submitBtn.disabled) {
+            const originalText = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.classList.add('btn-loading');
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
+            
+            // Store original content to restore if needed
+            submitBtn.setAttribute('data-original-text', originalText);
+            
+            // Restore after 5 seconds in case of error
             setTimeout(() => {
-                btn.disabled = false;
-                btn.innerHTML = original;
-            }, 10000);
-        });
+                if (submitBtn.disabled) {
+                    submitBtn.disabled = false;
+                    submitBtn.classList.remove('btn-loading');
+                    submitBtn.innerHTML = originalText;
+                }
+            }, 5000);
+        }
+    });
+});
+
+// Smooth scroll for anchor links
+document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+    anchor.addEventListener('click', function(e) {
+        const href = this.getAttribute('href');
+        if (href !== '#') {
+            e.preventDefault();
+            const target = document.querySelector(href);
+            if (target) {
+                target.scrollIntoView({ 
+                    behavior: 'smooth',
+                    block: 'start'
+                });
+            }
+        }
+    });
+});
+
+// Tooltip system
+const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+if (typeof bootstrap !== 'undefined' && bootstrap.Tooltip) {
+    tooltipTriggerList.map(function(tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
     });
 }
 
-// ============================================================
-// Initialize everything on DOM ready
-// ============================================================
-document.addEventListener('DOMContentLoaded', () => {
-    Toast.init();
-    initPasswordStrength();
-    initPasswordToggles();
-    initOTPInputs();
-    initUsernameChecker();
-    initScrollAnimations();
-    initNavbarScroll();
-    initDarkMode();
-    initCounters();
-    initPasswordConfirm();
-    initMobileSidebar();
-    showFlashToast();
-    initFormLoading();
+// Add hover effects to cards
+document.querySelectorAll('.card, .feature-card').forEach(card => {
+    card.addEventListener('mouseenter', function() {
+        this.style.transition = 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)';
+    });
+});
+
+// Form validation feedback
+document.querySelectorAll('.form-control').forEach(input => {
+    input.addEventListener('blur', function() {
+        if (this.checkValidity && !this.checkValidity()) {
+            this.classList.add('is-invalid');
+        } else {
+            this.classList.remove('is-invalid');
+            this.classList.add('is-valid');
+        }
+    });
+});
+
+// Resend OTP cooldown with visual feedback
+const resendBtn = document.getElementById('resendBtn');
+if (resendBtn) {
+    let cooldown = 60;
+    const timer = setInterval(() => {
+        if (cooldown <= 0) {
+            resendBtn.disabled = false;
+            resendBtn.innerHTML = '<i class="fas fa-redo-alt me-1"></i>Resend OTP';
+            clearInterval(timer);
+        } else {
+            resendBtn.disabled = true;
+            resendBtn.innerHTML = `<i class="fas fa-clock me-1"></i>Resend in ${cooldown}s`;
+            cooldown--;
+        }
+    }, 1000);
+}
+
+// Navbar scroll effect
+let lastScroll = 0;
+window.addEventListener('scroll', () => {
+    const navbar = document.querySelector('.glass-navbar');
+    const currentScroll = window.pageYOffset;
+    
+    if (currentScroll > 50) {
+        navbar.style.boxShadow = '0 4px 6px -1px rgba(0, 0, 0, 0.1)';
+    } else {
+        navbar.style.boxShadow = 'none';
+    }
+    
+    lastScroll = currentScroll;
+});
+
+// Console greeting (developer friendly)
+console.log('%c✨ SecureStart v2.0 | Eye-Friendly Authentication System ✨', 
+            'color: #6366f1; font-size: 14px; font-weight: bold;');
+console.log('%c🎨 UI designed for comfort and accessibility', 
+            'color: #10b981; font-size: 12px;');
+console.log('%c💡 Tip: Toggle dark mode for a different experience', 
+            'color: #8b5cf6; font-size: 12px;');
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+    // Alt + D for dark mode
+    if (e.altKey && e.key === 'd') {
+        e.preventDefault();
+        darkModeToggle?.click();
+    }
+    // Alt + H for home
+    if (e.altKey && e.key === 'h') {
+        e.preventDefault();
+        window.location.href = 'index.php';
+    }
+    // Alt + L for login
+    if (e.altKey && e.key === 'l') {
+        e.preventDefault();
+        if (!document.querySelector('.nav-link[href="login.php"]')) {
+            window.location.href = 'login.php';
+        }
+    }
+});
+
+// Lazy load images
+const imageObserver = new IntersectionObserver((entries, observer) => {
+    entries.forEach(entry => {
+        if (entry.isIntersecting) {
+            const img = entry.target;
+            img.src = img.dataset.src;
+            img.classList.remove('lazy');
+            observer.unobserve(img);
+        }
+    });
+});
+
+document.querySelectorAll('img[data-src]').forEach(img => {
+    imageObserver.observe(img);
 });

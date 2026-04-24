@@ -1,77 +1,33 @@
-<?php
-// ============================================================
-// includes/navbar.php — Public navigation bar
-// ============================================================
-$rootPath   = $rootPath   ?? '';
-$activePage = $activePage ?? '';
-?>
-<nav class="navbar" id="main-navbar">
-    <div class="max-w-7xl mx-auto px-6 flex items-center justify-between">
-        <!-- Brand logo -->
-        <a href="<?= $rootPath ?>index.php" class="flex items-center gap-2 text-white no-underline" style="text-decoration:none;">
-            <span style="font-size:1.4rem;">🔒</span>
-            <span class="text-lg font-bold gradient-text">SecureStart</span>
+<!-- includes/navbar.php -->
+<nav class="navbar navbar-expand-lg glass-navbar fixed-top">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="index.php">
+            <i class="fas fa-shield-alt text-primary me-2"></i>
+            SecureStart
         </a>
-
-        <!-- Desktop links -->
-        <div class="nav-links flex items-center gap-1" id="nav-links">
-            <?php
-            $navItems = [
-                'index.php'    => 'Home',
-                'about.php'    => 'About',
-                'features.php' => 'Features',
-                'contact.php'  => 'Contact',
-            ];
-            foreach ($navItems as $href => $label):
-                $isActive = ($activePage === $href) ? 'active' : '';
-            ?>
-            <a href="<?= $rootPath . $href ?>" class="nav-link <?= $isActive ?>"><?= $label ?></a>
-            <?php endforeach; ?>
-        </div>
-
-        <!-- Auth buttons / user menu -->
-        <div class="flex items-center gap-3">
-            <?php if (!empty($_SESSION['user_id'])): ?>
-                <a href="<?= $rootPath ?>dashboard.php" class="flex items-center gap-2 nav-link">
-                    <div class="avatar avatar-sm"
-                         style="background:<?= e($_SESSION['avatar_color'] ?? '#6366f1') ?>;">
-                        <?= e(avatarInitials($_SESSION['full_name'] ?? $_SESSION['username'] ?? 'U')) ?>
-                    </div>
-                    <span class="text-sm font-medium hidden md:inline"><?= e($_SESSION['username']) ?></span>
-                </a>
-                <a href="<?= $rootPath ?>logout.php" class="btn-ghost text-sm">Logout</a>
-            <?php else: ?>
-                <a href="<?= $rootPath ?>login.php"    class="nav-link text-sm">Login</a>
-                <a href="<?= $rootPath ?>register.php" class="btn-primary text-sm">Get Started</a>
-            <?php endif; ?>
-
-            <!-- Mobile hamburger -->
-            <button class="hamburger" id="mobile-menu-btn" aria-label="Menu">
-                <span></span><span></span><span></span>
-            </button>
-        </div>
-    </div>
-
-    <!-- Mobile dropdown -->
-    <div id="mobile-menu" style="display:none;background:rgba(15,23,42,0.97);border-top:1px solid var(--border);">
-        <div class="px-6 py-4 flex flex-col gap-2">
-            <?php foreach ($navItems as $href => $label): ?>
-            <a href="<?= $rootPath . $href ?>" class="nav-link py-2 block"><?= $label ?></a>
-            <?php endforeach; ?>
-            <?php if (empty($_SESSION['user_id'])): ?>
-            <div class="flex gap-2 pt-2">
-                <a href="<?= $rootPath ?>login.php"    class="btn-ghost text-sm flex-1 justify-center">Login</a>
-                <a href="<?= $rootPath ?>register.php" class="btn-primary text-sm flex-1 justify-center">Register</a>
-            </div>
-            <?php endif; ?>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item"><a class="nav-link" href="index.php">Home</a></li>
+                <li class="nav-item"><a class="nav-link" href="features.php">Features</a></li>
+                <li class="nav-item"><a class="nav-link" href="about.php">About</a></li>
+                <li class="nav-item"><a class="nav-link" href="contact.php">Contact</a></li>
+                <?php if (isset($_SESSION['user_id'])): ?>
+                    <li class="nav-item"><a class="nav-link" href="dashboard.php">Dashboard</a></li>
+                    <li class="nav-item"><a class="nav-link" href="logout.php">Logout</a></li>
+                <?php else: ?>
+                    <li class="nav-item"><a class="nav-link" href="login.php">Login</a></li>
+                    <li class="nav-item"><a class="nav-link btn btn-gradient ms-2" href="register.php">Sign Up</a></li>
+                <?php endif; ?>
+                <li class="nav-item">
+                    <button class="btn btn-link" id="darkModeToggle">
+                        <i class="fas fa-moon"></i>
+                    </button>
+                </li>
+            </ul>
         </div>
     </div>
 </nav>
-
-<script>
-// Mobile menu toggle
-document.getElementById('mobile-menu-btn')?.addEventListener('click', () => {
-    const menu = document.getElementById('mobile-menu');
-    menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
-});
-</script>
+<div style="height: 70px;"></div>
